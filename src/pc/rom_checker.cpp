@@ -95,6 +95,11 @@ void legacy_folder_handler(void) {
 
 bool main_rom_handler(void) {
     if (scan_path_for_rom(fs_get_write_path(""))) { return true; }
+    if (sys_using_coopelago_folder()) {
+        std::string sibling = std::string(fs_get_write_path("")) + "../sm64coopdx";
+        std::error_code error;
+        if (std::filesystem::is_directory(sibling, error) && scan_path_for_rom(sibling.c_str())) { return true; }
+    }
     scan_path_for_rom(sys_exe_path_dir());
     return gRomIsValid;
 }

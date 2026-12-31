@@ -226,6 +226,10 @@ unsigned int configPvpType                        = PLAYER_PVP_CLASSIC;
 char         configCoopNetIp[MAX_CONFIG_STRING]   = DEFAULT_COOPNET_IP;
 unsigned int configCoopNetPort                    = DEFAULT_COOPNET_PORT;
 char         configPassword[MAX_CONFIG_STRING]    = "";
+char         configApServer[MAX_CONFIG_STRING]    = "archipelago.gg:38281";
+char         configApSlot[MAX_CONFIG_STRING]      = "";
+char         configApPassword[MAX_CONFIG_STRING]  = "";
+char         configApLobbyPassword[MAX_CONFIG_STRING] = "";
 char         configDestId[MAX_CONFIG_STRING]      = "0";
 // DJUI settings
 unsigned int configDjuiTheme                      = DJUI_THEME_DARK;
@@ -388,6 +392,10 @@ static const struct ConfigOption options[] = {
     // CoopNet settings
     {.name = "coopnet_ip",                     .type = CONFIG_TYPE_STRING, .stringValue = (char*)&configCoopNetIp, .maxStringLength = MAX_CONFIG_STRING},
     {.name = "coopnet_port",                   .type = CONFIG_TYPE_UINT,   .uintValue   = &configCoopNetPort},
+    {.name = "ap_server", .type = CONFIG_TYPE_STRING, .stringValue = (char*)&configApServer, .maxStringLength = MAX_CONFIG_STRING},
+    {.name = "ap_slot", .type = CONFIG_TYPE_STRING, .stringValue = (char*)&configApSlot, .maxStringLength = MAX_CONFIG_STRING},
+    {.name = "ap_password", .type = CONFIG_TYPE_STRING, .stringValue = (char*)&configApPassword, .maxStringLength = MAX_CONFIG_STRING},
+    {.name = "ap_lobby_password", .type = CONFIG_TYPE_STRING, .stringValue = (char*)&configApLobbyPassword, .maxStringLength = MAX_CONFIG_STRING},
     {.name = "coopnet_password",               .type = CONFIG_TYPE_STRING, .stringValue = (char*)&configPassword, .maxStringLength = MAX_CONFIG_STRING},
     {.name = "coopnet_dest",                   .type = CONFIG_TYPE_STRING, .stringValue = (char*)&configDestId, .maxStringLength = MAX_CONFIG_STRING},
     // DJUI settings

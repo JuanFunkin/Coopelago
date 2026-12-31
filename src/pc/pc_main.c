@@ -19,6 +19,7 @@
 #include "rom_assets.h"
 #include "rom_checker.h"
 #include "pc/ap/ap.h"
+#include "djui/djui_panel_archipelago.h"
 #include "pc_main.h"
 #include "loading.h"
 #include "cliopts.h"
@@ -384,6 +385,7 @@ void produce_one_frame(void) {
     CTX_EXTENT(CTX_NETWORK, network_update);
 
     ap_update();
+    djui_panel_archipelago_update();
 
     CTX_EXTENT(CTX_INTERP, patch_interpolations_before);
 
@@ -503,6 +505,27 @@ void* main_game_init(UNUSED void* dummy) {
     return NULL;
 }
 
+// Ask which AppData folder to use before anything reads or writes there
+static void choose_user_folder(void) {
+    if (gCLIOpts.savePath[0] || gCLIOpts.headless || gCLIOpts.hideLoadingScreen) { return; }
+
+    const SDL_MessageBoxButtonData buttons[] = {
+        { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "sm64coopelago" },
+        { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "sm64coopdx" },
+    };
+    const SDL_MessageBoxData box = {
+        SDL_MESSAGEBOX_INFORMATION, NULL, "SM64 Coopelago",
+        "Que carpeta de AppData quieres usar?\n\n"
+        "sm64coopelago: carpeta nueva, separada de tu juego normal.\n"
+        "sm64coopdx: la de siempre, con tus mods y partidas.",
+        2, buttons, NULL
+    };
+    int choice = 0;
+    if (SDL_ShowMessageBox(&box, &choice) == 0 && choice == 1) {
+        sys_use_coopelago_folder();
+    }
+}
+
 int main(int argc, char *argv[]) {
     // handle terminal arguments
     if (!parse_cli_opts(argc, argv)) { return 0; }
@@ -516,6 +539,8 @@ int main(int argc, char *argv[]) {
         freopen("NUL", "w", stdout);
     }
 #endif
+
+    choose_user_folder();
 
 #ifdef _WIN32
     if (gCLIOpts.savePath[0]) {

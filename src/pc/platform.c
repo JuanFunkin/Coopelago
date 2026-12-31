@@ -87,6 +87,11 @@ void sys_fatal(const char *fmt, ...) {
     sys_fatal_impl(msg);
 }
 
+static bool sCoopelagoFolder = false;
+
+void sys_use_coopelago_folder(void) { sCoopelagoFolder = true; }
+bool sys_using_coopelago_folder(void) { return sCoopelagoFolder; }
+
 #ifdef _WIN32
 
 static bool sys_windows_pathname_is_portable(const wchar_t *name, size_t size)
@@ -223,7 +228,9 @@ const char *sys_user_path(void)
         return NULL;
     }
 
-    LPCWSTR subdirs[] = { L"sm64coopdx", L"sm64ex-coop", L"sm64coopdx", NULL };
+    LPCWSTR coopdxDirs[] = { L"sm64coopdx", L"sm64ex-coop", L"sm64coopdx", NULL };
+    LPCWSTR coopelagoDirs[] = { L"sm64coopelago", NULL };
+    LPCWSTR *subdirs = sys_using_coopelago_folder() ? coopelagoDirs : coopdxDirs;
 
     for (int i = 0; NULL != subdirs[i]; i++)
     {
@@ -300,7 +307,9 @@ const char *sys_user_path(void) {
     static char path[SYS_MAX_PATH] = { 0 };
     if ('\0' != path[0]) { return path; }
 
-    char const *subdirs[] = { "sm64coopdx", "sm64ex-coop", "sm64coopdx", NULL };
+    char const *coopdxDirs[] = { "sm64coopdx", "sm64ex-coop", "sm64coopdx", NULL };
+    char const *coopelagoDirs[] = { "sm64coopelago", NULL };
+    char const **subdirs = sys_using_coopelago_folder() ? coopelagoDirs : coopdxDirs;
 
     char *sdlPath = NULL;
     for (int i = 0; NULL != subdirs[i]; i++)

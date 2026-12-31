@@ -11,6 +11,7 @@
 #include "pc/utils/misc.h"
 #include "pc/configfile.h"
 #include "pc/debuglog.h"
+#include "pc/ap/ap.h"
 #include "macros.h"
 
 #ifdef COOPNET
@@ -154,7 +155,7 @@ void djui_panel_join_lobbies_create(struct DjuiBase* caller, const char* passwor
 
     struct DjuiBase* defaultBase = NULL;
     struct DjuiThreePanel* panel = djui_panel_menu_create(
-        private ? DLANG(LOBBIES, PRIVATE_LOBBIES) : DLANG(LOBBIES, PUBLIC_LOBBIES),
+        ap_active() ? "\\#ffef40\\ARCHIPELAGO" : (private ? DLANG(LOBBIES, PRIVATE_LOBBIES) : DLANG(LOBBIES, PUBLIC_LOBBIES)),
         true);
     struct DjuiBase* body = djui_three_panel_get_body(panel);
     {

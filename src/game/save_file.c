@@ -568,7 +568,7 @@ void save_file_collect_star_or_key(s16 coinScore, s16 starIndex, u8 fromNetwork)
         }
     }
 
-    ap_on_star(courseIndex + 1, gLevelValues.useGlobalStarIds ? (starIndex % 7) : starIndex, gCurrLevelNum);
+    if (!fromNetwork) ap_on_star(courseIndex + 1, gLevelValues.useGlobalStarIds ? (starIndex % 7) : starIndex, gCurrLevelNum);
     if (ap_romhack()) { ap_game_dirty(); }
 
     s32 index = gLevelValues.useGlobalStarIds ? starByte : courseIndex;
