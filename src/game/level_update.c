@@ -7,6 +7,7 @@
 #include "dialog_ids.h"
 #include "audio/external.h"
 #include "level_update.h"
+#include "pc/ap/ap.h"
 #include "game_init.h"
 #include "level_update.h"
 #include "main.h"
@@ -666,7 +667,7 @@ void check_instant_warp(void) {
     struct Surface *floor;
 
     if (gCurrLevelNum == LEVEL_CASTLE
-        && save_file_get_total_star_count(gCurrSaveFileNum - 1, COURSE_MIN - 1, COURSE_MAX - 1) >= gLevelValues.infiniteStairsRequirement) {
+        && save_file_get_total_star_count(gCurrSaveFileNum - 1, COURSE_MIN - 1, COURSE_MAX - 1) >= (ap_vanilla() ? ap_door_cost(70) : gLevelValues.infiniteStairsRequirement)) {
         return;
     }
 
@@ -778,6 +779,10 @@ void initiate_warp(s16 destLevel, s16 destArea, s16 destWarpNode, s32 arg) {
         destLevel = warpDestOverride.levelNum;
         destArea = warpDestOverride.areaIdx;
         destWarpNode = warpDestOverride.nodeId;
+    }
+
+    if (destWarpNode < WARP_NODE_CREDITS_MIN) {
+        ap_remap_warp(gCurrLevelNum, &destLevel, &destArea, &destWarpNode);
     }
 
     if (destWarpNode >= WARP_NODE_CREDITS_MIN) {
@@ -937,6 +942,7 @@ s16 level_trigger_warp(struct MarioState *m, s32 warpOp) {
                 break;
 
             case WARP_OP_DEATH:
+                ap_on_death();
                 if (m->numLives <= 0) {
                     sDelayedWarpOp = WARP_OP_GAME_OVER;
                 }

@@ -6,6 +6,8 @@
 #include "area.h"
 #include "level_update.h"
 #include "save_file.h"
+#include "pc/ap/ap.h"
+#include "pc/ap/ap_game.h"
 #include "sound_init.h"
 #include "level_table.h"
 #include "course_table.h"
@@ -566,6 +568,9 @@ void save_file_collect_star_or_key(s16 coinScore, s16 starIndex, u8 fromNetwork)
         }
     }
 
+    ap_on_star(courseIndex + 1, gLevelValues.useGlobalStarIds ? (starIndex % 7) : starIndex, gCurrLevelNum);
+    if (ap_romhack()) { ap_game_dirty(); }
+
     s32 index = gLevelValues.useGlobalStarIds ? starByte : courseIndex;
     switch (gCurrLevelNum) {
         case LEVEL_BOWSER_1:
@@ -644,6 +649,11 @@ s32 save_file_get_total_star_count(s32 fileIndex, s32 minCourse, s32 maxCourse) 
     if (minCourse < -1) { minCourse = -1; }
     if (maxCourse >= COURSE_COUNT) { maxCourse = COURSE_COUNT-1; }
 
+    // Archipelago: the game's progress is measured in Power Star items
+    if (ap_vanilla() && minCourse <= COURSE_MIN - 1 && maxCourse >= COURSE_MAX - 1) {
+        return ap_star_count();
+    }
+
     // Get standard course star count.
     for (; minCourse <= maxCourse; minCourse++) {
         count += save_file_get_course_star_count(fileIndex, minCourse);
@@ -679,7 +689,8 @@ u32 save_file_get_flags(void) {
     if (gCurrCreditsEntry != NULL || gCurrDemoInput != NULL) {
         return 0;
     }
-    return gSaveBuffer.files[gCurrSaveFileNum - 1][gSaveFileUsingBackupSlot].flags;
+    u32 flags = gSaveBuffer.files[gCurrSaveFileNum - 1][gSaveFileUsingBackupSlot].flags;
+    return ap_active() ? ap_filter_save_flags(flags) : flags;
 }
 
 /**
@@ -766,6 +777,7 @@ s32 save_file_is_cannon_unlocked(s32 fileIndex, s32 courseIndex) {
     if (INVALID_FILE_INDEX(fileIndex)) { return 0; }
     if (INVALID_SRC_SLOT(gSaveFileUsingBackupSlot)) { return 0; }
     if (INVALID_COURSE_STAR_INDEX(courseIndex)) { return 0; }
+    if (ap_vanilla()) { return ap_cannon_unlocked(courseIndex + 1); }
     return (gSaveBuffer.files[fileIndex][gSaveFileUsingBackupSlot].courseStars[courseIndex] & 0x80) != 0;
 }
 

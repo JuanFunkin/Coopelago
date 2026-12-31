@@ -13,6 +13,7 @@
 #include "engine/surface_collision.h"
 #include "game_init.h"
 #include "interaction.h"
+#include "pc/ap/ap.h"
 #include "level_update.h"
 #include "mario.h"
 #include "mario_step.h"
@@ -500,6 +501,7 @@ u32 mario_check_object_grab(struct MarioState *m) {
     const BehaviorScript *script;
 
     if (m->playerIndex != 0) { return FALSE; }
+    if (!ap_has_move(AP_ITEM_CARRY)) { return FALSE; }
     if (m->interactObj == NULL || m->interactObj->oHeldState == HELD_HELD) { return FALSE; }
 
     if (m->input & INPUT_INTERACT_OBJ_GRABBABLE) {
@@ -903,6 +905,7 @@ u32 interact_coin(struct MarioState *m, UNUSED u32 interactType, struct Object *
     m->healCounter += 4 * o->oDamageOrCoinValue;
 
     o->oInteractStatus = INT_STATUS_INTERACTED;
+    ap_on_coins(gCurrCourseNum, m->numCoins);
 
     if (COURSE_IS_MAIN_COURSE(gCurrCourseNum) && m->numCoins - o->oDamageOrCoinValue < gLevelValues.coinsRequiredForCoinStar
         && m->numCoins >= gLevelValues.coinsRequiredForCoinStar) {
@@ -994,6 +997,7 @@ u32 interact_star_or_key(struct MarioState *m, UNUSED u32 interactType, struct O
             network_send_collect_star(o, m->numCoins, starIndex);
         }
         save_file_collect_star_or_key(m->numCoins, starIndex, 0);
+        if (grandStar && gCurrLevelNum == LEVEL_BOWSER_3) { ap_on_grand_star(); }
 
         s32 numStars = save_file_get_total_star_count(gCurrSaveFileNum - 1, COURSE_MIN - 1, COURSE_MAX - 1);
         for (s32 i = 0; i < MAX_PLAYERS; i++) {
@@ -1224,7 +1228,7 @@ u32 interact_door(struct MarioState *m, UNUSED u32 interactType, struct Object *
     if (prevent_interact_door(m, o)) { return FALSE; }
 
     if (m->action == ACT_WALKING || m->action == ACT_DECELERATING) {
-        if (numStars >= requiredNumStars) {
+        if (numStars >= ap_door_cost(requiredNumStars)) {
             u32 actionArg = should_push_or_pull_door(m, o);
             u32 enterDoorAction;
             u32 doorSaveFileFlag;
@@ -2058,6 +2062,7 @@ u32 check_object_grab_mario(struct MarioState *m, UNUSED u32 interactType, struc
 u32 interact_pole(struct MarioState *m, UNUSED u32 interactType, struct Object *o) {
     if (!m || !o) { return FALSE; }
     s32 actionId = m->action & ACT_ID_MASK;
+    if (m->playerIndex == 0 && !ap_has_move(AP_ITEM_CLIMB)) { return FALSE; }
     if (actionId >= 0x080 && actionId < 0x0A0) {
         if (!(m->prevAction & ACT_FLAG_ON_POLE) || m->usedObj != o) {
 #ifdef VERSION_SH

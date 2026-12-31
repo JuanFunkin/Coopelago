@@ -346,6 +346,7 @@ void bobomb_buddy_cannon_dialog(s32 dialogFirstText, s32 dialogSecondText) {
             buddyText = cutscene_object_with_dialog(CUTSCENE_DIALOG, o, dialogFirstText);
             if (buddyText != 0) {
                 save_file_set_cannon_unlocked();
+                ap_on_cannon_buddy(gCurrCourseNum);
 
                 forceCannonOpen = TRUE;
                 network_send_object(o);

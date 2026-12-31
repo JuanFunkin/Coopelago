@@ -1,3 +1,4 @@
+#include "pc/ap/ap.h"
 #include <PR/ultratypes.h>
 
 #include "sm64.h"
@@ -1657,6 +1658,32 @@ static s32 check_common_submerged_cancels(struct MarioState *m) {
     return FALSE;
 }
 
+// Archipelago: without Swim, Mario only bobs. He floats up, paddles slowly and can hop out.
+static s32 ap_float_without_swim(struct MarioState *m) {
+    if (m->playerIndex != 0 || (m->action & ACT_FLAG_METAL_WATER) || ap_has_move(AP_ITEM_SWIM)) { return FALSE; }
+    if (m->action != ACT_WATER_IDLE && m->action != ACT_HOLD_WATER_IDLE
+        && m->action != ACT_WATER_ACTION_END && m->action != ACT_HOLD_WATER_ACTION_END) { return FALSE; }
+
+    f32 surface = m->waterLevel - 80;
+    if (m->pos[1] < surface) {
+        m->pos[1] = min(m->pos[1] + 12.0f, surface);
+    }
+
+    if (m->pos[1] >= surface - 20.0f) {
+        if (m->input & INPUT_A_PRESSED) {
+            return set_mario_action(m, ACT_WATER_JUMP, 0);
+        }
+    }
+    if (m->input & INPUT_NONZERO_ANALOG) {
+        m->faceAngle[1] = m->intendedYaw;
+        m->pos[0] += sins(m->faceAngle[1]) * m->intendedMag * 0.3f;
+        m->pos[2] += coss(m->faceAngle[1]) * m->intendedMag * 0.3f;
+        // don't paddle through walls
+        resolve_and_return_wall_collisions(m->pos, 10.0f, 50.0f);
+    }
+    return FALSE;
+}
+
 /* |description|
 Executes Mario's current submerged action by first checking common submerged cancels, then setting quicksand depth and head angles to 0.
 Dispatches to the appropriate action function, such as breaststroke, flutterkick, water punch, ect
@@ -1666,6 +1693,9 @@ s32 mario_execute_submerged_action(struct MarioState *m) {
     s32 cancel;
 
     if (check_common_submerged_cancels(m)) {
+        return TRUE;
+    }
+    if (ap_float_without_swim(m)) {
         return TRUE;
     }
 

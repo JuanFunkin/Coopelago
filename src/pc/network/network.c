@@ -2,6 +2,7 @@
 #include "coopnet/coopnet.h"
 #include <stdio.h>
 #include "network.h"
+#include "pc/ap/ap.h"
 #include "object_fields.h"
 #include "game/level_update.h"
 #include "object_constants.h"
@@ -673,6 +674,9 @@ void network_mod_dev_mode_reload(void) {
 
 void network_shutdown(bool sendLeaving, bool exiting, bool popup, bool reconnecting) {
     smlua_call_event_hooks(HOOK_ON_EXIT);
+
+    // leaving a game also leaves the multiworld
+    if (!reconnecting && !exiting && gNetworkType != NT_NONE) { ap_disconnect(); }
 
     if (gDjuiChatBox != NULL) {
         djui_base_destroy(&gDjuiChatBox->base);

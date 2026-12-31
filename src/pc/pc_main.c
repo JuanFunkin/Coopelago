@@ -18,6 +18,7 @@
 
 #include "rom_assets.h"
 #include "rom_checker.h"
+#include "pc/ap/ap.h"
 #include "pc_main.h"
 #include "loading.h"
 #include "cliopts.h"
@@ -381,6 +382,8 @@ void *audio_thread(UNUSED void *arg) {
 
 void produce_one_frame(void) {
     CTX_EXTENT(CTX_NETWORK, network_update);
+
+    ap_update();
 
     CTX_EXTENT(CTX_INTERP, patch_interpolations_before);
 

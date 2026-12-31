@@ -10,6 +10,7 @@
 #include "interaction.h"
 #include "level_update.h"
 #include "mario.h"
+#include "pc/ap/ap.h"
 #include "mario_step.h"
 #include "save_file.h"
 #include "rumble_init.h"
@@ -537,6 +538,7 @@ u32 common_air_action_step(struct MarioState *m, u32 landAction, s32 animation, 
             break;
 
         case AIR_STEP_GRABBED_CEILING:
+            if (m->playerIndex == 0 && !ap_has_move(AP_ITEM_CLIMB)) { break; }
             set_mario_action(m, ACT_START_HANGING, 0);
             break;
 

@@ -8,6 +8,7 @@
 #include "game_init.h"
 #include "interaction.h"
 #include "mario_step.h"
+#include "pc/ap/ap.h"
 #include "pc/lua/smlua.h"
 #include "game/hardcoded.h"
 
@@ -427,6 +428,7 @@ s32 perform_ground_step(struct MarioState *m) {
 }
 
 u32 check_ledge_grab(struct MarioState *m, struct Surface *wall, Vec3f intendedPos, Vec3f nextPos) {
+    if (m->playerIndex == 0 && !ap_has_move(AP_ITEM_LEDGE_GRAB)) { return 0; }
     if (!m) { return 0; }
     struct Surface *ledgeFloor;
     Vec3f ledgePos;

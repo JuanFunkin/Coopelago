@@ -19,6 +19,7 @@
 #include "level_update.h"
 #include "main.h"
 #include "mario.h"
+#include "pc/ap/ap.h"
 #include "mario_actions_airborne.h"
 #include "mario_actions_automatic.h"
 #include "mario_actions_cutscene.h"
@@ -1163,12 +1164,41 @@ static u32 set_mario_action_cutscene(struct MarioState *m, u32 action, UNUSED u3
  * Puts Mario into a given action, putting Mario through the appropriate
  * specific function if needed.
  */
+// Archipelago: swaps out (or refuses, returning 0) moves that have not been found yet
+static u32 ap_gate_action(struct MarioState *m, u32 action) {
+    if (m->playerIndex != 0 || !ap_active()) { return action; }
+    switch (action) {
+        case ACT_TRIPLE_JUMP:
+        case ACT_FLYING_TRIPLE_JUMP: return ap_has_move(AP_ITEM_TRIPLE_JUMP) ? action : ACT_JUMP;
+        case ACT_LONG_JUMP:          return ap_has_move(AP_ITEM_LONG_JUMP) ? action : ACT_JUMP;
+        case ACT_BACKFLIP:           return ap_has_move(AP_ITEM_BACKFLIP) ? action : ACT_JUMP;
+        case ACT_SIDE_FLIP:          return ap_has_move(AP_ITEM_SIDE_FLIP) ? action : ACT_JUMP;
+        case ACT_WALL_KICK_AIR:      return ap_has_move(AP_ITEM_WALL_KICK) ? action : ACT_FREEFALL;
+        case ACT_DIVE:
+            if (ap_has_move(AP_ITEM_DIVE)) { return action; }
+            return (m->action & ACT_FLAG_AIR) ? 0 : ACT_MOVE_PUNCHING;
+        case ACT_GROUND_POUND:       return ap_has_move(AP_ITEM_GROUND_POUND) ? action : 0;
+        case ACT_JUMP_KICK:          return ap_has_move(AP_ITEM_KICK) ? action : 0;
+        case ACT_SLIDE_KICK:         return ap_has_move(AP_ITEM_KICK) ? action : 0;
+        case ACT_BREASTSTROKE:
+        case ACT_HOLD_BREASTSTROKE:
+        case ACT_SWIMMING_END:
+        case ACT_HOLD_SWIMMING_END:
+        case ACT_FLUTTER_KICK:
+        case ACT_HOLD_FLUTTER_KICK:  return ap_has_move(AP_ITEM_SWIM) ? action : 0;
+        default:                     return action;
+    }
+}
+
 u32 set_mario_action(struct MarioState *m, u32 action, u32 actionArg) {
     if (!m) { return FALSE; }
     u32 actionOverride = 0;
     smlua_call_event_hooks(HOOK_BEFORE_SET_MARIO_ACTION, m, action, actionArg, &actionOverride);
     if (actionOverride == 1) { return TRUE; }
     if (actionOverride != 0) { action = actionOverride; }
+
+    action = ap_gate_action(m, action);
+    if (action == 0) { return FALSE; }
 
     switch (action & ACT_GROUP_MASK) {
         case ACT_GROUP_MOVING:

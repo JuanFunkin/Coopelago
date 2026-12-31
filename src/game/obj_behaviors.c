@@ -1,3 +1,4 @@
+#include "pc/ap/ap.h"
 #include <PR/ultratypes.h>
 
 #include "sm64.h"

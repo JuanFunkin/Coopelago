@@ -1,3 +1,4 @@
+#include "pc/ap/ap.h"
 #include <stdio.h>
 #include <string.h>
 #include "lib/src/libultra_internal.h"
@@ -133,7 +134,7 @@ s32 osEepromLongRead(UNUSED OSMesgQueue *mq, u8 address, u8 *buffer, int nbytes)
     u8 content[512];
     s32 ret = -1;
 
-    fs_file_t *fp = fs_open(SAVE_FILENAME);
+    fs_file_t *fp = fs_open(ap_save_filename());
     if (fp == NULL) {
         return -1;
     }
@@ -158,7 +159,7 @@ s32 osEepromLongWrite(UNUSED OSMesgQueue *mq, u8 address, u8 *buffer, int nbytes
     }
     memcpy(content + address * 8, buffer, nbytes);
 
-    FILE *fp = fopen(fs_get_write_path(SAVE_FILENAME), "wb");
+    FILE *fp = fopen(fs_get_write_path(ap_save_filename()), "wb");
     if (fp == NULL) {
         return -1;
     }
