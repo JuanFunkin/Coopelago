@@ -8,6 +8,8 @@
 
 #if defined(_WIN32)
 #include <windows.h>
+// newer MSYS2 toolchains don't always expose this declaration
+WINUSERAPI BOOL WINAPI SetProcessDPIAware(VOID);
 #endif
 
 #if FOR_WINDOWS
