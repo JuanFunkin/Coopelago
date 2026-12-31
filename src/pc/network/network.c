@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include "network.h"
 #include "pc/ap/ap.h"
+#include "pc/djui/djui_panel_archipelago.h"
 #include "object_fields.h"
 #include "game/level_update.h"
 #include "object_constants.h"
@@ -514,7 +515,11 @@ static void network_rehost_update(void) {
     if (sNetworkRehostTimer <= 0) { return; }
     if (--sNetworkRehostTimer != 0) { return; }
 
-    djui_panel_do_host(true, true);
+    if (ap_active()) {
+        djui_panel_archipelago_rehost();
+    } else {
+        djui_panel_do_host(true, true);
+    }
 }
 
 static void network_update_area_timer(void) {

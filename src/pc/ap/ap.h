@@ -46,6 +46,13 @@ void ap_connect(const char* server, const char* slot, const char* password);
 void ap_disconnect(void);
 void ap_update(void);
 
+// sends a chat message or "!" command to the multiworld; false when not connected
+bool ap_say(const char* text);
+void ap_set_solo(bool solo);
+bool ap_is_solo(void);
+// true when playing alone: the game chat is also the Archipelago chat
+bool ap_solo_chat(void);
+
 enum ApStatus ap_status(void);
 const char* ap_status_text(void);
 // true from the first successful login until ap_disconnect()

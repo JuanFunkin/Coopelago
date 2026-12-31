@@ -6,6 +6,7 @@
 #include "cJSON.h"
 #include "ap.h"
 #include "ap_ws.h"
+#include "ap_chat.h"
 #include "ap_game.h"
 
 #define AP_MAX_LOCATION 24000
@@ -25,6 +26,7 @@ static time_t sRetryAt = 0;
 static bool sHelloSent = false;
 
 static bool sActive = false;
+static bool sSolo = false;
 static char sSaveName[128] = "sm64_save_file.bin";
 static int sSlot = 0;
 static char sSeed[64] = "";
@@ -77,6 +79,17 @@ static cJSON* packet(const char* cmd) {
     return p;
 }
 
+bool ap_say(const char* text) {
+    if (sStatus != AP_READY || !text || !text[0]) { return false; }
+    cJSON* p = packet("Say");
+    cJSON_AddStringToObject(p, "text", text);
+    send_json(p);
+    return true;
+}
+
+void ap_set_solo(bool solo) { sSolo = solo; }
+bool ap_is_solo(void) { return sSolo; }
+
 static void send_checks(const int* offsets, int count) {
     if (count <= 0 || sStatus != AP_READY) { return; }
     cJSON* p = packet("LocationChecks");
@@ -125,6 +138,7 @@ void ap_disconnect(void) {
     sWs = NULL;
     bool wasActive = sActive;
     sActive = false;
+    sSolo = false;
     sStatus = AP_OFF;
     sStatusText[0] = '\0';
     snprintf(sSaveName, sizeof(sSaveName), "sm64_save_file.bin");
@@ -134,6 +148,7 @@ void ap_disconnect(void) {
 
 void ap_connect(const char* server, const char* slot, const char* password) {
     ap_disconnect();
+    ap_chat_clear();
 
     sSecureFirst = -1;
     const char* address = server;
@@ -349,7 +364,8 @@ static void on_print(const cJSON* p) {
         if (json_int(p, "receiving", -1) != sSlot && json_int(item, "player", -1) != sSlot) { return; }
     }
 
-    char line[400] = "";
+    static char line[8192]; // "!help" and "!missing" answers are long
+    line[0] = '\0';
     const cJSON* part;
     cJSON_ArrayForEach(part, cJSON_GetObjectItemCaseSensitive(p, "data")) {
         const cJSON* text = cJSON_GetObjectItemCaseSensitive(part, "text");
@@ -454,7 +470,10 @@ void ap_update(void) {
             ap_ws_close(sWs);
             sWs = NULL;
             if (opened || sStatus == AP_LOST) {
-                if (opened) { ap_game_message("Se perdio la conexion con Archipelago, reintentando..."); }
+                if (opened) {
+                    ap_game_message("Se perdio la conexion con Archipelago, reintentando...");
+                    ap_game_warn("Se perdio la conexion con Archipelago");
+                }
                 set_status(AP_LOST, "Reconectando...");
                 sRetryAt = time(NULL) + 5;
             } else if (sSecureFirst == -1 && sSecure) {

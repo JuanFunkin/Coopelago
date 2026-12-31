@@ -12,6 +12,7 @@
 #include "djui_panel_host.h"
 #include "djui_panel_host_mods.h"
 #include "djui_panel_pause.h"
+#include "djui_panel_archipelago.h"
 #include "pc/thread.h"
 
 #define DJUI_MOD_PANEL_WIDTH (410.0f + (16 * 2.0f))
@@ -139,6 +140,8 @@ void djui_panel_host_mods_add_mods(struct DjuiBase* layoutBase) {
     bool foundAny = false;
     for (int i = 0; i < gLocalMods.entryCount; i++) {
         struct Mod* mod = gLocalMods.entries[i];
+        // no turning cheats on in the middle of an Archipelago game
+        if (gNetworkType != NT_NONE && !djui_panel_archipelago_mod_allowed(mod)) { continue; }
         char* category = mod->category != NULL ? mod->category : mod->incompatible;
         if (category != NULL) {
             category = !strcmp(category, "cs") ? "character" : category;

@@ -9,6 +9,8 @@
 #include "djui_panel_menu.h"
 #include "djui_panel_confirm.h"
 #include "djui_panel_mod_menu.h"
+#include "djui_panel_archipelago.h"
+#include "pc/ap/ap.h"
 #include "pc/pc_main.h"
 #include "pc/network/network.h"
 #include "pc/lua/smlua_hooks.h"
@@ -75,35 +77,38 @@ void djui_panel_pause_create(struct DjuiBase* caller) {
             djui_button_create(body, DLANG(PAUSE, SERVER_SETTINGS), DJUI_BUTTON_STYLE_NORMAL, djui_panel_client_server_settings_create);
         }
 
-        struct Mod* addedMods[MAX_HOOKED_MOD_MENU_ELEMENTS] = { 0 };
+        if (ap_active() && !ap_solo_chat()) {
+            djui_button_create(body, "Chat Archipelago", DJUI_BUTTON_STYLE_NORMAL, djui_panel_archipelago_chat_create);
+        }
+
+        struct Mod* onlyMod = NULL;
         int modCount = 0;
+        int firstElement = 0;
+        int elementCount = 0;
         for (int i = 0; i < gHookedModMenuElementsCount; i++) {
             struct LuaHookedModMenuElement* hooked = &gHookedModMenuElements[i];
-            bool shouldContinue = false;
-            for (int i = 0; i < MAX_HOOKED_MOD_MENU_ELEMENTS; i++) {
-                if (addedMods[i] == NULL) { break; }
-                if (addedMods[i] == hooked->mod) {
-                    shouldContinue = true;
-                    break;
-                }
+            if (!djui_panel_archipelago_mod_allowed(hooked->mod)) { continue; }
+            if (hooked->mod != onlyMod) {
+                if (modCount == 0) { firstElement = i; }
+                onlyMod = hooked->mod;
+                modCount++;
             }
-            if (shouldContinue) { continue; }
-            addedMods[modCount++] = hooked->mod;
+            elementCount++;
         }
 
         if (modCount == 1) {
-            struct LuaHookedModMenuElement* hooked = &gHookedModMenuElements[0];
+            struct LuaHookedModMenuElement* hooked = &gHookedModMenuElements[firstElement];
             char buffer[256] = { 0 };
-            if (gHookedModMenuElementsCount == 1 && gHookedModMenuElements[0].element == MOD_MENU_ELEMENT_BUTTON) {
+            if (elementCount == 1 && hooked->element == MOD_MENU_ELEMENT_BUTTON) {
                 snprintf(buffer, 256, "%s - %s", hooked->mod->name, hooked->name);
                 struct DjuiButton* button = djui_button_create(body, buffer, DJUI_BUTTON_STYLE_NORMAL, djui_panel_mod_menu_mod_button);
-                button->base.tag = 0;
+                button->base.tag = firstElement;
             } else {
                 snprintf(buffer, 256, "%s", hooked->mod->name);
                 struct DjuiButton* button = djui_button_create(body, buffer, DJUI_BUTTON_STYLE_NORMAL, djui_panel_mod_menu_mod_create);
                 button->base.tag = hooked->mod->index;
             }
-        } else if (gHookedModMenuElementsCount > 0) {
+        } else if (modCount > 1) {
             djui_button_create(body, DLANG(PAUSE, MOD_MENU), DJUI_BUTTON_STYLE_NORMAL, djui_panel_mod_menu_create);
         }
 

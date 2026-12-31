@@ -13,6 +13,7 @@
 #include "pc/djui/djui.h"
 #include "pc/djui/djui_chat_message.h"
 #include "pc/djui/djui_popup.h"
+#include "ap_chat.h"
 #include "pc/djui/djui_panel_main.h"
 
 #include "ap.h"
@@ -29,12 +30,23 @@ static bool in_game(void) {
 
 void ap_game_dirty(void) { sDirty = true; }
 
+bool ap_solo_chat(void) {
+    return ap_active() && ap_is_solo() && network_player_connected_count() <= 1;
+}
+
+static void show_in_game_chat(const char* line) {
+    djui_chat_message_create(line);
+}
+
 void ap_game_message(const char* text) {
     if (!text) { return; }
     printf("Archipelago: %s\n", text);
-    if (in_game()) {
-        djui_chat_message_create(text);
-    }
+    // playing together, Archipelago has its own chat in the pause menu
+    ap_chat_add(text, in_game() && ap_solo_chat() ? show_in_game_chat : NULL);
+}
+
+void ap_game_warn(const char* text) {
+    if (in_game() && !ap_solo_chat()) { djui_popup_create(text, 2); }
 }
 
 void ap_game_add_life(void) {

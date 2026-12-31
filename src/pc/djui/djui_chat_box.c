@@ -4,6 +4,7 @@
 #include "pc/network/network.h"
 #include "pc/lua/smlua_hooks.h"
 #include "pc/chat_commands.h"
+#include "pc/ap/ap.h"
 #include "pc/configfile.h"
 #include "djui.h"
 #include "engine/math_util.h"
@@ -52,7 +53,7 @@ void sent_history_init(ArrayList *arrayList) {
 }
 
 void sent_history_add_message(ArrayList *arrayList, const char *newMessage) {
-    if (!configUseStandardKeyBindingsChat && (!newMessage || newMessage[0] != '/')) { return; }
+    if (!configUseStandardKeyBindingsChat && (!newMessage || (newMessage[0] != '/' && newMessage[0] != '!'))) { return; }
 
     if (arrayList->size == MAX_HISTORY_SIZE) {
         for (s32 i = 1; i < MAX_HISTORY_SIZE; i++) {
@@ -141,11 +142,21 @@ static void djui_chat_box_input_enter(struct DjuiInputbox* chatInput) {
         if (chatInput->buffer[0] == '/') {
             if (strcmp(chatInput->buffer, "/help") == 0 || strcmp(chatInput->buffer, "/?") == 0 || strcmp(chatInput->buffer, "/") == 0) {
                 display_chat_commands();
+                if (ap_solo_chat()) {
+                    djui_chat_message_create("Archipelago: !help, !hint <objeto>, !missing, !remaining");
+                }
             } else if (!exec_chat_command(chatInput->buffer)) {
                 char extendedUnknownCommandMessage[MAX_CHAT_MSG_LENGTH];
                 snprintf(extendedUnknownCommandMessage, sizeof(extendedUnknownCommandMessage), "%s (/help)", DLANG(CHAT, UNRECOGNIZED));
                 djui_chat_message_create(extendedUnknownCommandMessage);
             }
+        } else if (ap_solo_chat()) {
+            // the server echoes it back into this chat
+            if (!ap_say(chatInput->buffer)) {
+                djui_chat_message_create("Sin conexion con Archipelago.");
+            }
+        } else if (ap_active() && chatInput->buffer[0] == '!') {
+            djui_chat_message_create("Los comandos ! van en Pausa > Chat Archipelago.");
         } else {
             djui_chat_message_create_from(gNetworkPlayerLocal->globalIndex, chatInput->buffer);
             network_send_chat(chatInput->buffer, gNetworkPlayerLocal->globalIndex);

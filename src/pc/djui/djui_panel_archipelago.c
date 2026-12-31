@@ -15,6 +15,7 @@
 #include "pc/mods/mods.h"
 #include "pc/fs/fs.h"
 #include "pc/ap/ap.h"
+#include "pc/ap/ap_chat.h"
 
 extern void djui_panel_do_host(bool reconnecting, bool playSound);
 
@@ -119,6 +120,29 @@ static bool select_romhack_mods(const char* romhack) {
     return wanted == NULL || found;
 }
 
+// hosts the game without touching the player's own host settings
+static void host_session(bool coop, bool rehost) {
+    unsigned int players = configAmountOfPlayers;
+    unsigned int system = configNetworkSystem;
+    if (coop) {
+        configNetworkSystem = NS_COOPNET;
+        if (configAmountOfPlayers < 2) { configAmountOfPlayers = MAX_PLAYERS; }
+    } else {
+        configNetworkSystem = NS_SOCKET;
+        configAmountOfPlayers = 1; // nobody else fits
+    }
+
+    if (!rehost) { network_reset_reconnect_and_rehost(); }
+    djui_panel_do_host(rehost, true);
+
+    configAmountOfPlayers = players;
+    configNetworkSystem = system;
+}
+
+void djui_panel_archipelago_rehost(void) {
+    host_session(!ap_is_solo(), true);
+}
+
 static void start_game(bool coop) {
     if (!select_romhack_mods(ap_romhack())) {
         djui_popup_create("No encuentro el mod del romhack en la carpeta mods.", 2);
@@ -131,23 +155,8 @@ static void start_game(bool coop) {
     gOverrideEeprom = NULL;
     save_file_load_all(TRUE);
 
-    unsigned int players = configAmountOfPlayers;
-    unsigned int system = configNetworkSystem;
-    if (coop) {
-        configNetworkSystem = NS_COOPNET;
-        if (configAmountOfPlayers < 2) { configAmountOfPlayers = MAX_PLAYERS; }
-    } else {
-        configNetworkSystem = NS_SOCKET;
-        configAmountOfPlayers = 1; // nobody else fits
-    }
-
-    network_reset_reconnect_and_rehost();
-    djui_panel_do_host(false, true);
-
-    if (!coop) {
-        configAmountOfPlayers = players;
-        configNetworkSystem = system;
-    }
+    ap_set_solo(!coop);
+    host_session(coop, false);
 }
 
 void djui_panel_archipelago_update(void) {
@@ -306,6 +315,142 @@ static void on_yaml(struct DjuiBase* caller) {
         add_back(body);
     }
     djui_panel_add(caller, panel, NULL);
+}
+
+// ---- mods allowed in game -------------------------------------------------
+
+bool djui_panel_archipelago_mod_allowed(struct Mod* mod) {
+    if (!ap_active()) { return true; }
+    if (!mod) { return false; }
+    if (mod->category && !strcmp(mod->category, "cs")) { return true; }
+    char name[MOD_NAME_SIZE] = "";
+    djui_text_get_uncolored_string(name, MOD_NAME_SIZE, mod->name);
+    return strstr(name, "[CS]") || strstr(name, "Character Select");
+}
+
+// ---- Archipelago chat ----------------------------------------------------
+
+#define CHAT_ROWS 10
+#define CHAT_CHARS_PER_ROW 40
+
+static struct DjuiInputbox* sChatInput = NULL;
+static unsigned int sChatShown = 0;
+static int sChatScroll = 0; // lines above the newest one
+
+static void chat_refresh(struct DjuiText* text) {
+    static char view[CHAT_ROWS * AP_CHAT_LINE_LENGTH * 2];
+    int last = ap_chat_count() - 1 - sChatScroll;
+    int first = last;
+    int rows = 0;
+    while (first >= 0) {
+        int needed = 1 + (int) strlen(ap_chat_line(first)) / CHAT_CHARS_PER_ROW;
+        if (rows + needed > CHAT_ROWS && first != last) { break; }
+        rows += needed;
+        first--;
+    }
+    view[0] = '\0';
+    size_t length = 0;
+    for (int i = first + 1; i <= last && length < sizeof(view); i++) {
+        length += snprintf(view + length, sizeof(view) - length, "%s%s", length ? "\n" : "", ap_chat_line(i));
+    }
+    djui_text_set_text(text, view);
+}
+
+static void on_chat_render(struct DjuiBase* base, UNUSED bool* skip) {
+    unsigned int version = ap_chat_version() * 1024 + sChatScroll;
+    if (version == sChatShown) { return; }
+    sChatShown = version;
+    chat_refresh((struct DjuiText*) base);
+}
+
+static void chat_send(const char* message) {
+    if (!ap_say(message)) { djui_popup_create("Sin conexion con Archipelago.", 1); }
+    sChatScroll = 0;
+}
+
+static void on_chat_send(UNUSED struct DjuiBase* caller) {
+    if (!sChatInput || !sChatInput->buffer[0]) { return; }
+    chat_send(sChatInput->buffer);
+    djui_inputbox_set_text(sChatInput, "");
+    djui_inputbox_select_all(sChatInput);
+}
+
+static bool on_chat_key_down(struct DjuiBase* base, int scancode) {
+    if (scancode == SCANCODE_ENTER) {
+        on_chat_send(base);
+        return true;
+    }
+    return djui_inputbox_on_key_down(base, scancode);
+}
+
+// sends `command` with whatever is typed as its argument
+static void chat_command(const char* command) {
+    char message[MAX_CHAT_MSG_LENGTH] = "";
+    snprintf(message, sizeof(message), "%s", command);
+    if (sChatInput && sChatInput->buffer[0]) {
+        const char* typed = sChatInput->buffer;
+        if (!strncmp(typed, command, strlen(command))) { typed += strlen(command); }
+        while (*typed == ' ') { typed++; }
+        if (*typed) { snprintf(message, sizeof(message), "%s %s", command, typed); }
+        djui_inputbox_set_text(sChatInput, "");
+        djui_inputbox_select_all(sChatInput);
+    }
+    chat_send(message);
+}
+
+static void on_chat_hint(UNUSED struct DjuiBase* caller) { chat_command("!hint"); }
+static void on_chat_missing(UNUSED struct DjuiBase* caller) { chat_command("!missing"); }
+static void on_chat_remaining(UNUSED struct DjuiBase* caller) { chat_send("!remaining"); }
+static void on_chat_help(UNUSED struct DjuiBase* caller) { chat_send("!help"); }
+
+static void on_chat_older(UNUSED struct DjuiBase* caller) {
+    sChatScroll += CHAT_ROWS / 2;
+    if (sChatScroll > ap_chat_count() - 1) { sChatScroll = ap_chat_count() - 1; }
+    if (sChatScroll < 0) { sChatScroll = 0; }
+}
+
+static void on_chat_newer(UNUSED struct DjuiBase* caller) {
+    sChatScroll -= CHAT_ROWS / 2;
+    if (sChatScroll < 0) { sChatScroll = 0; }
+}
+
+static void on_chat_destroy(UNUSED struct DjuiBase* base) {
+    sChatInput = NULL;
+}
+
+static void add_button_pair(struct DjuiBase* body,
+                            const char* left, void (*onLeft)(struct DjuiBase*),
+                            const char* right, void (*onRight)(struct DjuiBase*)) {
+    struct DjuiRect* rect = djui_rect_container_create(body, 64);
+    djui_button_left_create(&rect->base, left, DJUI_BUTTON_STYLE_NORMAL, onLeft);
+    djui_button_right_create(&rect->base, right, DJUI_BUTTON_STYLE_NORMAL, onRight);
+}
+
+void djui_panel_archipelago_chat_create(struct DjuiBase* caller) {
+    struct DjuiThreePanel* panel = djui_panel_menu_create("\\#ffef40\\CHAT ARCHIPELAGO", false);
+    struct DjuiBase* body = djui_three_panel_get_body(panel);
+    struct DjuiInputbox* input = NULL;
+    {
+        struct DjuiText* log = add_label(body, "", CHAT_ROWS * 32);
+        djui_text_set_alignment(log, DJUI_HALIGN_LEFT, DJUI_VALIGN_BOTTOM);
+        log->base.on_render_pre = on_chat_render;
+        sChatScroll = 0;
+        sChatShown = 0;
+        chat_refresh(log);
+
+        input = djui_inputbox_create(body, MAX_CHAT_MSG_LENGTH);
+        djui_base_set_size_type(&input->base, DJUI_SVT_RELATIVE, DJUI_SVT_ABSOLUTE);
+        djui_base_set_size(&input->base, 1.0f, 32);
+        djui_interactable_hook_key(&input->base, on_chat_key_down, djui_inputbox_on_key_up);
+        sChatInput = input;
+
+        add_button_pair(body, "Enviar", on_chat_send, "Pista (!hint)", on_chat_hint);
+        add_button_pair(body, "Faltan", on_chat_missing, "Resumen", on_chat_remaining);
+        add_button_pair(body, "Anteriores", on_chat_older, "Recientes", on_chat_newer);
+        add_button_pair(body, "Ayuda", on_chat_help, "Volver", djui_panel_menu_back);
+    }
+    struct DjuiPanel* p = djui_panel_add(caller, panel, &input->base);
+    if (p) { p->on_panel_destroy = on_chat_destroy; }
 }
 
 // ---- panels --------------------------------------------------------------

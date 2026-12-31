@@ -9,6 +9,8 @@
 void ap_game_update(void);
 void ap_game_dirty(void);
 void ap_game_session_end(void);
+// popup for things the player must notice
+void ap_game_warn(const char* text);
 void ap_game_message(const char* text);
 void ap_game_add_life(void);
 bool ap_game_kill_mario(void);

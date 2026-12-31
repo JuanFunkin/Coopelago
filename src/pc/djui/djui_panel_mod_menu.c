@@ -4,6 +4,7 @@
 #include "djui_panel_menu.h"
 #include "pc/lua/smlua_hooks.h"
 #include "pc/mods/mods.h"
+#include "djui_panel_archipelago.h"
 
 static char* to_uppercase(char* str) {
     char* buffer = strdup(str);
@@ -153,6 +154,7 @@ void djui_panel_mod_menu_create(struct DjuiBase* caller) {
                 }
             }
             if (shouldContinue) { continue; }
+            if (!djui_panel_archipelago_mod_allowed(hooked->mod)) { continue; }
 
             struct DjuiButton* button = djui_button_create(layoutBase, hooked->mod->name, DJUI_BUTTON_STYLE_NORMAL, djui_panel_mod_menu_mod_create);
             button->base.tag = hooked->mod->index;
